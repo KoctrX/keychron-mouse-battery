@@ -1,0 +1,8 @@
+{
+    "uuid": "keychron-mouse-battery@KoctrX.github.io",
+    "name": "Keychron Mouse Battery",
+    "description": "Shows the battery level of Keychron wireless mice (M3 8K and relatives) in the top bar.\n\nThese mice are not supported by UPower, so the level is read directly from the vendor HID interface. Works both over the 2.4 GHz dongle and while charging over USB, shows a rough estimate of the remaining time, and warns when the battery gets low.\n\nRequires read/write access to the mouse device node; see the README for the udev rule.",
+    "shell-version": ["45", "46", "47", "48"],
+    "url": "https://github.com/KoctrX/keychron-mouse-battery",
+    "gettext-domain": "keychron-mouse-battery"
+}

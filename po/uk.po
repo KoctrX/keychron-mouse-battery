@@ -1,0 +1,73 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: Keychron Mouse Battery\n"
+"Report-Msgid-Bugs-To: \n"
+"PO-Revision-Date: 2026-08-12 12:00+0300\n"
+"Last-Translator: koctrx\n"
+"Language-Team: Ukrainian\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Language: uk\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
+
+msgid "%s min"
+msgstr "%s хв"
+
+msgid "%s h"
+msgstr "%s год"
+
+msgid "%s h %s min"
+msgstr "%s год %s хв"
+
+msgid "Connecting…"
+msgstr "Підключення…"
+
+msgid "Open Keychron Launcher"
+msgstr "Відкрити Keychron Launcher"
+
+msgid "Charging: %s%%"
+msgstr "Заряджається: %s%%"
+
+msgid "Battery: %s%%"
+msgstr "Заряд: %s%%"
+
+msgid "Mouse not connected"
+msgstr "Миша не підключена"
+
+msgid "Waiting for the mouse…"
+msgstr "Очікування відповіді миші…"
+
+msgid "No access to the device (udev rule needed)"
+msgstr "Немає доступу до пристрою (потрібне правило udev)"
+
+msgid "Error: %s"
+msgstr "Помилка: %s"
+
+msgid "Time estimate: collecting data…"
+msgstr "Оцінка часу: збираю дані…"
+
+msgid "Time estimate: level is steady"
+msgstr "Оцінка часу: рівень стабільний"
+
+msgid "About %s left"
+msgstr "Залишилось ≈ %s"
+
+msgid "Mouse battery low"
+msgstr "Низький заряд миші"
+
+msgid "Mouse battery is at %s%%. Time to charge it."
+msgstr "Заряд миші %s%%. Час поставити на зарядку."
+
+msgid "Keychron Launcher"
+msgstr "Keychron Launcher"
+
+msgid ""
+"A Chromium-based browser is required: the launcher talks to the mouse over "
+"WebHID, which Firefox does not implement."
+msgstr ""
+"Потрібен браузер на основі Chromium: лаунчер працює з мишею через WebHID, "
+"якого немає у Firefox."
+
+msgid "Could not start the browser: %s"
+msgstr "Не вдалося запустити браузер: %s"

@@ -1,0 +1,105 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the Keychron Mouse Battery package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: Keychron Mouse Battery\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-08-12 12:04+0300\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+#: extension.js:67
+#, javascript-format
+msgid "%s min"
+msgstr ""
+
+#: extension.js:69
+#, javascript-format
+msgid "%s h"
+msgstr ""
+
+#: extension.js:70
+#, javascript-format
+msgid "%s h %s min"
+msgstr ""
+
+#: extension.js:104
+msgid "Connecting…"
+msgstr ""
+
+#: extension.js:113
+msgid "Open Keychron Launcher"
+msgstr ""
+
+#: extension.js:193
+#, javascript-format
+msgid "Charging: %s%%"
+msgstr ""
+
+#: extension.js:194
+#, javascript-format
+msgid "Battery: %s%%"
+msgstr ""
+
+#: extension.js:212
+msgid "Mouse not connected"
+msgstr ""
+
+#: extension.js:217
+msgid "Waiting for the mouse…"
+msgstr ""
+
+#: extension.js:222
+msgid "No access to the device (udev rule needed)"
+msgstr ""
+
+#: extension.js:227
+#, javascript-format
+msgid "Error: %s"
+msgstr ""
+
+#: extension.js:255
+msgid "Time estimate: collecting data…"
+msgstr ""
+
+#: extension.js:261
+msgid "Time estimate: level is steady"
+msgstr ""
+
+#: extension.js:266
+#, javascript-format
+msgid "About %s left"
+msgstr ""
+
+#: extension.js:273
+msgid "Mouse battery low"
+msgstr ""
+
+#: extension.js:274
+#, javascript-format
+msgid "Mouse battery is at %s%%. Time to charge it."
+msgstr ""
+
+#: extension.js:307 extension.js:319
+msgid "Keychron Launcher"
+msgstr ""
+
+#: extension.js:308
+msgid ""
+"A Chromium-based browser is required: the launcher talks to the mouse over "
+"WebHID, which Firefox does not implement."
+msgstr ""
+
+#: extension.js:320
+#, javascript-format
+msgid "Could not start the browser: %s"
+msgstr ""
