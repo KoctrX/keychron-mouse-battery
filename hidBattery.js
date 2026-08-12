@@ -18,8 +18,6 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
-Gio._promisify(Gio.File.prototype, 'open_readwrite_async', 'open_readwrite_finish');
-Gio._promisify(Gio.OutputStream.prototype, 'write_all_async', 'write_all_finish');
 Gio._promisify(Gio.InputStream.prototype, 'read_bytes_async', 'read_bytes_finish');
 
 const VENDOR_ID = 0x3434;
@@ -112,17 +110,27 @@ export async function readBattery() {
     });
 
     let stream = null;
+    let input = null;
     try {
-        const file = Gio.File.new_for_path(node);
-        stream = await file.open_readwrite_async(GLib.PRIORITY_DEFAULT, cancellable);
+        // Opening and writing to a hidraw node returns immediately, so the
+        // synchronous calls cost nothing; only the read has to wait.
+        stream = Gio.File.new_for_path(node).open_readwrite(null);
 
         const request = new Uint8Array(REPORT_SIZE);
         request[0] = REPORT_ID_REQUEST;
         request[1] = CMD_STATUS;
-        await stream.get_output_stream().write_all_async(request,
-            GLib.PRIORITY_DEFAULT, cancellable);
+        stream.get_output_stream().write_all(request, null);
 
-        const input = stream.get_input_stream();
+        /*
+         * The read must happen on a pollable stream. A GFileInputStream reads
+         * in a worker thread, where a blocking read(2) on a sleeping mouse
+         * cannot be interrupted -- cancelling it leaves the thread stuck
+         * forever and the query never completes. A GUnixInputStream over the
+         * same fd is pollable, so the cancellable actually takes effect.
+         */
+        const fd = stream.get_input_stream().get_fd();
+        input = new Gio.UnixInputStream({fd, close_fd: false});
+
         for (let i = 0; i < MAX_READS; i++) {
             const bytes = await input.read_bytes_async(REPORT_SIZE,
                 GLib.PRIORITY_DEFAULT, cancellable);
@@ -145,6 +153,7 @@ export async function readBattery() {
     } finally {
         GLib.Source.remove(timeoutId);
         try {
+            input?.close(null);
             stream?.close(null);
         } catch (e) {
             // already gone
