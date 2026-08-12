@@ -75,6 +75,8 @@ export default class KeychronMouseBatteryExtension extends Extension {
         this._history = [];
         this._lowBatteryNotified = false;
         this._notificationSource = null;
+        this._sourceDestroyId = 0;
+        this._launcherItemId = 0;
         this._timeouts = new Set();
         this._pollTimeoutId = 0;
         this._windowCreatedId = 0;
@@ -111,7 +113,8 @@ export default class KeychronMouseBatteryExtension extends Extension {
         this._indicator.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
 
         this._launcherItem = new PopupMenu.PopupMenuItem(_('Open Keychron Launcher'));
-        this._launcherItem.connect('activate', () => this._openLauncher());
+        this._launcherItemId = this._launcherItem.connect('activate',
+            () => this._openLauncher());
         this._indicator.menu.addMenuItem(this._launcherItem);
 
         this._poll();
@@ -131,16 +134,35 @@ export default class KeychronMouseBatteryExtension extends Extension {
             GLib.Source.remove(id);
         this._timeouts.clear();
 
-        this._notificationSource?.destroy();
-        this._notificationSource = null;
+        if (this._notificationSource) {
+            if (this._sourceDestroyId) {
+                this._notificationSource.disconnect(this._sourceDestroyId);
+                this._sourceDestroyId = 0;
+            }
+            this._notificationSource.destroy();
+            this._notificationSource = null;
+        }
+
+        if (this._launcherItemId) {
+            this._launcherItem.disconnect(this._launcherItemId);
+            this._launcherItemId = 0;
+        }
+
+        // Destroying the indicator would take these down with it, but they are
+        // released explicitly so the ownership stays obvious.
+        this._launcherItem?.destroy();
+        this._launcherItem = null;
+        this._etaItem?.destroy();
+        this._etaItem = null;
+        this._statusItem?.destroy();
+        this._statusItem = null;
+        this._label?.destroy();
+        this._label = null;
+        this._icon?.destroy();
+        this._icon = null;
 
         this._indicator?.destroy();
         this._indicator = null;
-        this._icon = null;
-        this._label = null;
-        this._statusItem = null;
-        this._etaItem = null;
-        this._launcherItem = null;
         this._history = null;
     }
 
@@ -285,7 +307,8 @@ export default class KeychronMouseBatteryExtension extends Extension {
                 title: this.metadata.name,
                 iconName: 'input-mouse-symbolic',
             });
-            this._notificationSource.connect('destroy', () => {
+            this._sourceDestroyId = this._notificationSource.connect('destroy', () => {
+                this._sourceDestroyId = 0;
                 this._notificationSource = null;
             });
             Main.messageTray.add(this._notificationSource);

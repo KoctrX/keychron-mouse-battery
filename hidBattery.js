@@ -18,6 +18,11 @@
 import Gio from 'gi://Gio';
 import GLib from 'gi://GLib';
 
+Gio._promisify(Gio.File.prototype, 'enumerate_children_async', 'enumerate_children_finish');
+Gio._promisify(Gio.FileEnumerator.prototype, 'next_files_async', 'next_files_finish');
+Gio._promisify(Gio.File.prototype, 'load_contents_async', 'load_contents_finish');
+Gio._promisify(Gio.File.prototype, 'open_readwrite_async', 'open_readwrite_finish');
+Gio._promisify(Gio.OutputStream.prototype, 'write_all_async', 'write_all_finish');
 Gio._promisify(Gio.InputStream.prototype, 'read_bytes_async', 'read_bytes_finish');
 
 const VENDOR_ID = 0x3434;
@@ -38,32 +43,41 @@ const RESPONSE_TIMEOUT_MS = 1500;
 const MAX_READS = 4;
 
 const HIDRAW_CLASS_PATH = '/sys/class/hidraw';
+const BATCH_SIZE = 32;
 
-/** Returns the /dev/hidrawN path of the vendor interface, or null. */
-export function findDeviceNode() {
+async function listHidrawNames(cancellable) {
+    const dir = Gio.File.new_for_path(HIDRAW_CLASS_PATH);
+    const enumerator = await dir.enumerate_children_async('standard::name',
+        Gio.FileQueryInfoFlags.NONE, GLib.PRIORITY_DEFAULT, cancellable);
+
+    const names = [];
+    for (;;) {
+        const infos = await enumerator.next_files_async(BATCH_SIZE,
+            GLib.PRIORITY_DEFAULT, cancellable);
+        if (infos.length === 0)
+            break;
+        for (const info of infos)
+            names.push(info.get_name());
+    }
+    enumerator.close(null);
+    return names;
+}
+
+/** Resolves to the /dev/hidrawN path of the vendor interface, or null. */
+export async function findDeviceNode(cancellable = null) {
     let names;
     try {
-        const dir = Gio.File.new_for_path(HIDRAW_CLASS_PATH);
-        const enumerator = dir.enumerate_children('standard::name',
-            Gio.FileQueryInfoFlags.NONE, null);
-        names = [];
-        let info;
-        while ((info = enumerator.next_file(null)) !== null)
-            names.push(info.get_name());
-        enumerator.close(null);
+        names = await listHidrawNames(cancellable);
     } catch (e) {
         return null;
     }
 
     for (const name of names) {
-        // These sysfs files are tiny and local, so reading them synchronously
-        // costs less than the machinery to do it asynchronously.
         let contents;
         try {
-            const [ok, bytes] = GLib.file_get_contents(
+            const file = Gio.File.new_for_path(
                 `${HIDRAW_CLASS_PATH}/${name}/device/uevent`);
-            if (!ok)
-                continue;
+            const [bytes] = await file.load_contents_async(cancellable);
             contents = new TextDecoder().decode(bytes);
         } catch (e) {
             continue;
@@ -99,10 +113,6 @@ function decodeBattery(raw) {
  * 'not_found', 'no_response', 'permission_denied' or 'error'.
  */
 export async function readBattery() {
-    const node = findDeviceNode();
-    if (node === null)
-        return {status: 'not_found'};
-
     const cancellable = new Gio.Cancellable();
     const timeoutId = GLib.timeout_add(GLib.PRIORITY_DEFAULT, RESPONSE_TIMEOUT_MS, () => {
         cancellable.cancel();
@@ -111,25 +121,30 @@ export async function readBattery() {
 
     let stream = null;
     let input = null;
+    let output = null;
     try {
-        // Opening and writing to a hidraw node returns immediately, so the
-        // synchronous calls cost nothing; only the read has to wait.
-        stream = Gio.File.new_for_path(node).open_readwrite(null);
+        const node = await findDeviceNode(cancellable);
+        if (node === null)
+            return {status: 'not_found'};
+
+        stream = await Gio.File.new_for_path(node)
+            .open_readwrite_async(GLib.PRIORITY_DEFAULT, cancellable);
+
+        /*
+         * Both directions go through pollable Unix streams. A GFileInputStream
+         * reads in a worker thread, where a blocking read(2) on a sleeping
+         * mouse cannot be interrupted -- cancelling it leaves the thread stuck
+         * forever and the query never completes. Over the same fd, a
+         * GUnixInputStream is pollable, so the cancellable takes effect.
+         */
+        const fd = stream.get_input_stream().get_fd();
+        input = new Gio.UnixInputStream({fd, close_fd: false});
+        output = new Gio.UnixOutputStream({fd, close_fd: false});
 
         const request = new Uint8Array(REPORT_SIZE);
         request[0] = REPORT_ID_REQUEST;
         request[1] = CMD_STATUS;
-        stream.get_output_stream().write_all(request, null);
-
-        /*
-         * The read must happen on a pollable stream. A GFileInputStream reads
-         * in a worker thread, where a blocking read(2) on a sleeping mouse
-         * cannot be interrupted -- cancelling it leaves the thread stuck
-         * forever and the query never completes. A GUnixInputStream over the
-         * same fd is pollable, so the cancellable actually takes effect.
-         */
-        const fd = stream.get_input_stream().get_fd();
-        input = new Gio.UnixInputStream({fd, close_fd: false});
+        await output.write_all_async(request, GLib.PRIORITY_DEFAULT, cancellable);
 
         for (let i = 0; i < MAX_READS; i++) {
             const bytes = await input.read_bytes_async(REPORT_SIZE,
@@ -153,6 +168,7 @@ export async function readBattery() {
     } finally {
         GLib.Source.remove(timeoutId);
         try {
+            output?.close(null);
             input?.close(null);
             stream?.close(null);
         } catch (e) {
