@@ -82,6 +82,7 @@ export default class KeychronMouseBatteryExtension extends Extension {
         this._windowCreatedId = 0;
         this._watchTimeoutId = 0;
         this._pendingWindowWatch = null;
+        this._pendingActorWatch = null;
         this._destroyed = false;
 
         this._icon = new St.Icon({
@@ -409,6 +410,15 @@ export default class KeychronMouseBatteryExtension extends Extension {
             }
             this._pendingWindowWatch = null;
         }
+        if (this._pendingActorWatch) {
+            const {actor, id} = this._pendingActorWatch;
+            try {
+                actor.disconnect(id);
+            } catch (e) {
+                // actor already gone
+            }
+            this._pendingActorWatch = null;
+        }
         if (this._watchTimeoutId) {
             if (this._timeouts.has(this._watchTimeoutId)) {
                 GLib.Source.remove(this._watchTimeoutId);
@@ -418,22 +428,62 @@ export default class KeychronMouseBatteryExtension extends Extension {
         }
     }
 
+    _addTimeoutMs(ms, callback) {
+        const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+            this._timeouts.delete(id);
+            callback();
+            return GLib.SOURCE_REMOVE;
+        });
+        this._timeouts.add(id);
+        return id;
+    }
+
     /*
-     * Chrome sets its own geometry shortly after mapping, which can override a
-     * single early resize, so it is re-applied a few times.
+     * Geometry is applied only once the window has actually been painted.
+     * Touching it earlier is fatal: mutter's meta_window_get_workspaces()
+     * aborts the whole process when a window has no workspace yet and is no
+     * longer "constructing", and that abort cannot be caught from JS.
      */
     _applyLauncherGeometry(window) {
-        for (const delay of [0, 200, 500, 1000, 2000]) {
-            const id = GLib.timeout_add(GLib.PRIORITY_DEFAULT, delay, () => {
-                this._timeouts.delete(id);
-                this._resizeLauncherWindow(window);
-                return GLib.SOURCE_REMOVE;
-            });
-            this._timeouts.add(id);
+        const actor = window.get_compositor_private();
+        if (!actor) {
+            this._addTimeoutMs(500, () => this._resizeLauncherWindow(window));
+            return;
+        }
+
+        const id = actor.connect('first-frame', () => {
+            actor.disconnect(id);
+            this._pendingActorWatch = null;
+            this._resizeLauncherWindow(window);
+            // Chrome may set its own geometry right after mapping.
+            this._addTimeoutMs(600, () => this._resizeLauncherWindow(window));
+        });
+        this._pendingActorWatch = {actor, id};
+    }
+
+    /*
+     * Returns true only when mutter can safely be asked to move the window.
+     * The workspace check is the one that matters: without it the call path
+     * reaches g_assert_not_reached() and takes GNOME Shell down with it.
+     */
+    _canPlaceWindow(window) {
+        try {
+            if (!window || !window.get_compositor_private())
+                return false;
+            if (window.get_window_type() !== Meta.WindowType.NORMAL)
+                return false;
+            if (window.is_override_redirect?.())
+                return false;
+            return window.is_on_all_workspaces() || window.get_workspace() !== null;
+        } catch (e) {
+            return false;
         }
     }
 
     _resizeLauncherWindow(window) {
+        if (!this._canPlaceWindow(window))
+            return;
+
         try {
             const monitor = Main.layoutManager.primaryMonitor;
             if (!monitor)

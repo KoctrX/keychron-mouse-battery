@@ -35,7 +35,6 @@ const REPORT_ID_REQUEST = 0xB3;
 const REPORT_ID_RESPONSE = 0xB4;
 const CMD_STATUS = 0x06;
 const BATTERY_OFFSET = 20;
-const CHARGING_BIAS = 100;
 
 // The mouse sleeps when idle, so give up rather than wait forever.
 const RESPONSE_TIMEOUT_MS = 1500;
@@ -101,10 +100,23 @@ export async function findDeviceNode(cancellable = null) {
     return null;
 }
 
-function decodeBattery(raw) {
-    const charging = raw > CHARGING_BIAS;
-    const level = charging ? raw - CHARGING_BIAS : raw;
-    return level >= 0 && level <= 100 ? {level, charging} : null;
+/*
+ * On the dongle the field is a plain percentage. On the cable it is not: two
+ * measured points, 151 at a real 51% and 228 at a real 100%, differ by no
+ * single offset (slope ~0.64), so it reads like a voltage. Those two points
+ * are used as a linear calibration; 100% is anchored exactly, which is what
+ * matters for deciding when to unplug. Mid-range is interpolated.
+ * ponytail: two-point fit, add more (raw, real%) pairs here if it drifts.
+ */
+const WIRED_CAL = [[151, 51], [228, 100]];
+
+export function decodeBattery(raw) {
+    if (raw <= 100)
+        return {level: raw, charging: false};
+
+    const [[r0, p0], [r1, p1]] = WIRED_CAL;
+    const pct = p0 + (raw - r0) * (p1 - p0) / (r1 - r0);
+    return {level: Math.min(100, Math.max(0, Math.round(pct))), charging: true};
 }
 
 /**
@@ -153,9 +165,7 @@ export async function readBattery() {
 
             if (data.length > BATTERY_OFFSET &&
                 data[0] === REPORT_ID_RESPONSE && data[1] === CMD_STATUS) {
-                const decoded = decodeBattery(data[BATTERY_OFFSET]);
-                if (decoded !== null)
-                    return {status: 'ok', ...decoded};
+                return {status: 'ok', ...decodeBattery(data[BATTERY_OFFSET])};
             }
         }
         return {status: 'no_response'};
